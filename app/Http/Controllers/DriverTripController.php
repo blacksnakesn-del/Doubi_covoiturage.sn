@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ReservationStatus;
+use App\Enums\TripStatus;
+use App\Models\Trip;
+use App\Models\Vehicle;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class DriverTripController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        return Inertia::render('driver/trips/Index', [
+            'trips' => Trip::query()
+                ->where('driver_id', $request->user()->id)
+                ->with('vehicle:id,brand,model,registration')
+                ->latest('departure_at')
+                ->paginate(10),
+        ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        return Inertia::render('driver/trips/Form', [
+            'trip' => null,
+            'vehicles' => $this->vehiclesFor($request),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $this->validateTrip($request);
+        $vehicle = Vehicle::query()->findOrFail($validated['vehicle_id']);
+
+        $this->ensureSeatsFitVehicle($validated['total_seats'], $vehicle->seats);
+
+        Trip::create([
+            ...$validated,
+            'driver_id' => $request->user()->id,
+            'available_seats' => $validated['total_seats'],
+            'status' => TripStatus::Published,
+        ]);
+
+        return redirect()
+            ->route('driver.trips.index')
+            ->with('success', 'Votre trajet est publié.');
+    }
+
+    public function edit(Request $request, Trip $trip): Response
+    {
+        $this->ensureOwnsTrip($request, $trip);
+        $this->ensureTripCanBeEdited($trip);
+
+        return Inertia::render('driver/trips/Form', [
+            'trip' => $trip,
+            'vehicles' => $this->vehiclesFor($request),
+        ]);
+    }
+
+    public function update(Request $request, Trip $trip): RedirectResponse
+    {
+        $this->ensureOwnsTrip($request, $trip);
+        $this->ensureTripCanBeEdited($trip);
+
+        $validated = $this->validateTrip($request);
+        $vehicle = Vehicle::query()->findOrFail($validated['vehicle_id']);
+
+        $this->ensureSeatsFitVehicle($validated['total_seats'], $vehicle->seats);
+
+        $trip->update([
+            ...$validated,
+            'available_seats' => $validated['total_seats'],
+        ]);
+
+        return redirect()
+            ->route('driver.trips.index')
+            ->with('success', 'Votre trajet a été modifié.');
+    }
+
+    public function cancel(Request $request, Trip $trip): RedirectResponse
+    {
+        $this->ensureOwnsTrip($request, $trip);
+        abort_unless(
+            in_array($trip->status, [TripStatus::Published, TripStatus::Full], true)
+                && $trip->departure_at->isFuture(),
+            409,
+        );
+
+        $trip->update(['status' => TripStatus::Cancelled]);
+
+        return redirect()
+            ->route('driver.trips.index')
+            ->with('success', 'Votre trajet a été annulé.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateTrip(Request $request): array
+    {
+        return $request->validate([
+            'vehicle_id' => [
+                'required',
+                'integer',
+                Rule::exists('vehicles', 'id')->where('user_id', $request->user()->id),
+            ],
+            'origin' => ['required', 'string', 'max:255', 'different:destination'],
+            'destination' => ['required', 'string', 'max:255'],
+            'departure_at' => ['required', 'date', 'after:now'],
+            'price' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'total_seats' => ['required', 'integer', 'min:1', 'max:9'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+    }
+
+    private function ensureOwnsTrip(Request $request, Trip $trip): void
+    {
+        abort_unless($trip->driver_id === $request->user()->id, 404);
+    }
+
+    private function ensureTripCanBeEdited(Trip $trip): void
+    {
+        abort_unless(
+            in_array($trip->status, [TripStatus::Published, TripStatus::Draft], true)
+                && $trip->departure_at->isFuture(),
+            409,
+        );
+
+        abort_if(
+            $trip->reservations()
+                ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Confirmed])
+                ->exists(),
+            409,
+        );
+    }
+
+    private function ensureSeatsFitVehicle(int $seats, int $vehicleSeats): void
+    {
+        if ($seats > $vehicleSeats) {
+            throw ValidationException::withMessages([
+                'total_seats' => 'Le nombre de places proposé dépasse la capacité du véhicule.',
+            ]);
+        }
+    }
+
+    /**
+     * @return Collection<int, Vehicle>
+     */
+    private function vehiclesFor(Request $request)
+    {
+        return Vehicle::query()
+            ->where('user_id', $request->user()->id)
+            ->orderBy('brand')
+            ->get(['id', 'brand', 'model', 'registration', 'seats']);
+    }
+}

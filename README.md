@@ -58,7 +58,8 @@ Le tableau de bord administrateur affiche les comptes actifs, les validations en
 attente, les trajets à venir et les indicateurs de réservation.
 Il donne aussi accès à la modération des trajets : recherche et filtres par statut,
 avec annulation des trajets publiés ou complets à venir et de leurs réservations
-en attente ou confirmées.
+en attente ou confirmées. La liste admin des réservations permet de rechercher
+et filtrer les demandes, sans exposer le lien privé de suivi.
 
 ## Gestion d'entreprise
 

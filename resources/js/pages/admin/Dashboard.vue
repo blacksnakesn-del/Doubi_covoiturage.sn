@@ -60,6 +60,12 @@ defineOptions({
             >
                 Modérer les trajets
             </Link>
+            <Link
+                href="/admin/reservations"
+                class="rounded-md border px-4 py-2 text-sm font-medium"
+            >
+                Consulter les réservations
+            </Link>
         </header>
 
         <section

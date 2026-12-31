@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ProfessionalAccountController;
+use App\Http\Controllers\Admin\ReservationManagementController;
 use App\Http\Controllers\Admin\TripModerationController;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
@@ -104,6 +105,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/{trip}/cancel', 'cancel')->name('cancel');
+        });
+
+    Route::middleware(['role:admin', 'active'])
+        ->prefix('admin/reservations')
+        ->name('admin.reservations.')
+        ->controller(ReservationManagementController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
         });
 
     Route::middleware(['role:company', 'active'])

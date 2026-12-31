@@ -71,6 +71,27 @@ defineOptions({
         >
             Votre demande de compte professionnel a été refusée.
         </p>
+        <Link
+            v-if="
+                page.props.auth.user.role === 'company' &&
+                page.props.auth.user.status === 'active'
+            "
+            href="/company/management"
+            class="w-fit rounded-md border px-4 py-2 text-sm font-medium"
+        >
+            Gérer mon entreprise
+        </Link>
+        <Link
+            v-if="
+                page.props.auth.user.role === 'driver' &&
+                page.props.auth.user.status === 'active' &&
+                page.props.auth.user.company_membership_status === 'pending'
+            "
+            href="/driver/company-invitation"
+            class="w-fit rounded-md border px-4 py-2 text-sm font-medium"
+        >
+            Invitation d’entreprise à consulter
+        </Link>
         <div class="grid auto-rows-min gap-4 md:grid-cols-3">
             <div
                 class="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"

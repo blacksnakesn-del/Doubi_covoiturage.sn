@@ -14,7 +14,7 @@ L'application met en relation des conducteurs proposant des trajets et des passa
 
 - **Visiteur passager** : recherche les trajets, consulte les détails et interagit avec le système sans créer de compte.
 - **Conducteur** : possède un compte, publie des trajets, reçoit les demandes, accepte ou refuse les passagers et gère ses annonces.
-- **Entreprise de covoiturage** : possède un compte professionnel distinct, gère ses conducteurs, ses véhicules et ses trajets.
+- **Entreprise de covoiturage** : possède un compte professionnel distinct, invite des conducteurs ayant leur propre compte, gère ses véhicules et consulte les trajets de son équipe.
 - **Administrateur** : supervise les utilisateurs, les trajets et les réservations.
 
 ## 3. Objectifs
@@ -71,6 +71,11 @@ Cette inventaire est une hypothèse fonctionnelle issue de l'analyse de l'interf
   - nombre de véhicules.
 - Valider les fichiers téléversés selon leur type, leur taille et leur sécurité.
 - Ne permettre l'accès aux fonctionnalités professionnelles qu'après création et autorisation du compte.
+- Permettre à une entreprise active d'inviter un conducteur actif ayant vérifié son email.
+- N'activer le rattachement à une entreprise qu'après acceptation de l'invitation par le conducteur ; un conducteur ne peut être rattaché qu'à une entreprise à la fois.
+- Permettre à l'entreprise d'ajouter et gérer ses véhicules, puis de les affecter à un conducteur ayant accepté son invitation.
+- Permettre au conducteur d'utiliser un véhicule appartenant à son entreprise uniquement s'il lui est affecté et que son rattachement est actif.
+- Permettre à l'entreprise de consulter les trajets publiés par les conducteurs actifs de son équipe ; le conducteur reste responsable de leur publication et de leur gestion.
 - Ne pas créer de compte passager lors de la recherche ou d'une réservation.
 - Collecter les informations du passager uniquement au moment de l'interaction nécessitant ses coordonnées.
 - Permettre la vérification de l'adresse email ou du numéro de téléphone.

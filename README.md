@@ -55,6 +55,14 @@ php artisan app:make-admin admin@example.com
 Cette commande active le compte existant et lui attribue le rôle administrateur.
 Elle refuse les comptes dont l'adresse email n'est pas vérifiée.
 
+## Gestion d'entreprise
+
+Depuis le tableau de bord d'un compte entreprise actif, l'entreprise peut inviter
+un conducteur actif ayant vérifié son email. Le conducteur doit accepter
+l'invitation avant d'être rattaché à l'équipe. L'entreprise peut ensuite gérer
+ses véhicules, les affecter à ses conducteurs et consulter les trajets de son
+équipe. Les conducteurs continuent à publier et gérer leurs propres trajets.
+
 ## Vérifications
 
 ```bash

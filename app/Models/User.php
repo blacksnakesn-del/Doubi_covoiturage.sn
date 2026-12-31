@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CompanyMembershipStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
@@ -9,6 +10,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -36,7 +38,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'phone', 'password', 'profile_photo_path', 'driver_license_path', 'role', 'status'])]
+#[Fillable(['name', 'email', 'phone', 'password', 'profile_photo_path', 'driver_license_path', 'role', 'status', 'company_id', 'company_membership_status'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -54,6 +56,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'role' => UserRole::class,
             'status' => UserStatus::class,
+            'company_membership_status' => CompanyMembershipStatus::class,
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
@@ -67,5 +70,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'company_id');
+    }
+
+    public function companyDrivers(): HasMany
+    {
+        return $this->hasMany(self::class, 'company_id');
     }
 }

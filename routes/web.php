@@ -4,6 +4,8 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Admin\ProfessionalAccountController;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
+use App\Http\Controllers\CompanyManagementController;
+use App\Http\Controllers\DriverCompanyInvitationController;
 use App\Http\Controllers\DriverReservationController;
 use App\Http\Controllers\DriverTripController;
 use App\Http\Controllers\PublicReservationController;
@@ -87,6 +89,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{user}/license', 'downloadLicense')->name('license');
             Route::post('/{user}/approve', 'approve')->name('approve');
             Route::post('/{user}/reject', 'reject')->name('reject');
+        });
+
+    Route::middleware(['role:company', 'active'])
+        ->prefix('company')
+        ->name('company.')
+        ->controller(CompanyManagementController::class)
+        ->group(function () {
+            Route::get('/management', 'index')->name('management');
+            Route::post('/drivers/invite', 'inviteDriver')->name('drivers.invite');
+            Route::delete('/drivers/{driver}', 'removeDriver')->name('drivers.remove');
+            Route::post('/vehicles', 'storeVehicle')->name('vehicles.store');
+            Route::put('/vehicles/{vehicle}', 'updateVehicle')->name('vehicles.update');
+            Route::delete('/vehicles/{vehicle}', 'deleteVehicle')->name('vehicles.delete');
+        });
+
+    Route::middleware(['role:driver', 'active'])
+        ->prefix('driver/company-invitation')
+        ->name('driver.company-invitation.')
+        ->controller(DriverCompanyInvitationController::class)
+        ->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::post('/accept', 'accept')->name('accept');
+            Route::post('/decline', 'decline')->name('decline');
         });
 });
 

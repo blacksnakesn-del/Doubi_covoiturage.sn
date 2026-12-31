@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CompanyMembershipStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Models\Trip;
 use App\Models\Vehicle;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -110,7 +112,16 @@ class DriverTripController extends Controller
             'vehicle_id' => [
                 'required',
                 'integer',
-                Rule::exists('vehicles', 'id')->where('user_id', $request->user()->id),
+                Rule::exists('vehicles', 'id')->where(function ($query) use ($request): void {
+                    $query->where('user_id', $request->user()->id);
+
+                    if ($request->user()->company_id !== null
+                        && $request->user()->company_membership_status === CompanyMembershipStatus::Active) {
+                        $query->orWhere(fn ($companyVehicles) => $companyVehicles
+                            ->where('user_id', $request->user()->company_id)
+                            ->where('assigned_driver_id', $request->user()->id));
+                    }
+                }),
             ],
             'origin' => ['required', 'string', 'max:255', 'different:destination'],
             'destination' => ['required', 'string', 'max:255'],
@@ -157,7 +168,16 @@ class DriverTripController extends Controller
     private function vehiclesFor(Request $request)
     {
         return Vehicle::query()
-            ->where('user_id', $request->user()->id)
+            ->where(function (Builder $query) use ($request): void {
+                $query->where('user_id', $request->user()->id);
+
+                if ($request->user()->company_id !== null
+                    && $request->user()->company_membership_status === CompanyMembershipStatus::Active) {
+                    $query->orWhere(fn (Builder $companyVehicles) => $companyVehicles
+                        ->where('user_id', $request->user()->company_id)
+                        ->where('assigned_driver_id', $request->user()->id));
+                }
+            })
             ->orderBy('brand')
             ->get(['id', 'brand', 'model', 'registration', 'seats']);
     }

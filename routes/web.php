@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
+use App\Http\Controllers\DriverTripController;
 use App\Http\Controllers\PublicTripController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard/admin', 'Dashboard')
         ->middleware('role:admin')
         ->name('dashboard.admin');
+
+    Route::middleware(['role:driver', 'active'])
+        ->prefix('driver/trips')
+        ->name('driver.trips.')
+        ->controller(DriverTripController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{trip}/edit', 'edit')->name('edit');
+            Route::put('/{trip}', 'update')->name('update');
+            Route::post('/{trip}/cancel', 'cancel')->name('cancel');
+        });
 });
 
 require __DIR__.'/settings.php';

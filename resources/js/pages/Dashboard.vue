@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import PlaceholderPattern from '@/components/PlaceholderPattern.vue';
 import { dashboard } from '@/routes';
+
+const page = usePage<{ auth: { user: { role: string } } }>();
 
 defineOptions({
     layout: {
@@ -21,6 +23,25 @@ defineOptions({
     <div
         class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4"
     >
+        <Link
+            v-if="
+                page.props.auth.user.role === 'driver' &&
+                page.props.auth.user.status === 'active'
+            "
+            href="/driver/trips"
+            class="w-fit rounded-md border px-4 py-2 text-sm font-medium"
+        >
+            Mes trajets
+        </Link>
+        <p
+            v-else-if="
+                page.props.auth.user.role === 'driver' &&
+                page.props.auth.user.status === 'pending'
+            "
+            class="w-fit rounded-md border px-4 py-2 text-sm text-muted-foreground"
+        >
+            Votre compte conducteur est en attente de validation.
+        </p>
         <div class="grid auto-rows-min gap-4 md:grid-cols-3">
             <div
                 class="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"

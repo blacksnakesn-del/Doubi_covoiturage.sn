@@ -43,14 +43,33 @@ defineOptions({
         >
             Demandes de réservation
         </Link>
+        <Link
+            v-if="
+                page.props.auth.user.role === 'admin' &&
+                page.props.auth.user.status === 'active'
+            "
+            href="/admin/accounts"
+            class="w-fit rounded-md border px-4 py-2 text-sm font-medium"
+        >
+            Comptes à valider
+        </Link>
         <p
             v-else-if="
-                page.props.auth.user.role === 'driver' &&
+                ['driver', 'company'].includes(page.props.auth.user.role) &&
                 page.props.auth.user.status === 'pending'
             "
             class="w-fit rounded-md border px-4 py-2 text-sm text-muted-foreground"
         >
-            Votre compte conducteur est en attente de validation.
+            Votre compte professionnel est en attente de validation.
+        </p>
+        <p
+            v-else-if="
+                ['driver', 'company'].includes(page.props.auth.user.role) &&
+                page.props.auth.user.status === 'rejected'
+            "
+            class="w-fit rounded-md border px-4 py-2 text-sm text-muted-foreground"
+        >
+            Votre demande de compte professionnel a été refusée.
         </p>
         <div class="grid auto-rows-min gap-4 md:grid-cols-3">
             <div

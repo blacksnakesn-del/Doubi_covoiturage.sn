@@ -43,6 +43,18 @@ Le périmètre fonctionnel est décrit dans
 [CAHIER_DES_CHARGES_COVOITURAGE.md](./CAHIER_DES_CHARGES_COVOITURAGE.md).
 Il doit être validé avant toute implémentation détaillée des 11 écrans.
 
+## Provisionner un administrateur
+
+Créer un compte conducteur ou entreprise, vérifier son adresse email, puis le promouvoir
+depuis un terminal de confiance :
+
+```bash
+php artisan app:make-admin admin@example.com
+```
+
+Cette commande active le compte existant et lui attribue le rôle administrateur.
+Elle refuse les comptes dont l'adresse email n'est pas vérifiée.
+
 ## Vérifications
 
 ```bash

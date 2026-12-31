@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Admin\ProfessionalAccountController;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
 use App\Http\Controllers\DriverReservationController;
@@ -75,6 +76,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/{reservation}/accept', 'accept')->name('accept');
             Route::post('/{reservation}/refuse', 'refuse')->name('refuse');
+        });
+
+    Route::middleware(['role:admin', 'active'])
+        ->prefix('admin/accounts')
+        ->name('admin.accounts.')
+        ->controller(ProfessionalAccountController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{user}/license', 'downloadLicense')->name('license');
+            Route::post('/{user}/approve', 'approve')->name('approve');
+            Route::post('/{user}/reject', 'reject')->name('reject');
         });
 });
 

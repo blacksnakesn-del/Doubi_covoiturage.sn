@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ProfessionalAccountController;
+use App\Http\Controllers\Admin\TripModerationController;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
 use App\Http\Controllers\CompanyManagementController;
@@ -94,6 +95,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{user}/license', 'downloadLicense')->name('license');
             Route::post('/{user}/approve', 'approve')->name('approve');
             Route::post('/{user}/reject', 'reject')->name('reject');
+        });
+
+    Route::middleware(['role:admin', 'active'])
+        ->prefix('admin/trips')
+        ->name('admin.trips.')
+        ->controller(TripModerationController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/{trip}/cancel', 'cancel')->name('cancel');
         });
 
     Route::middleware(['role:company', 'active'])

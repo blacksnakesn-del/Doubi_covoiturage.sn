@@ -54,6 +54,12 @@ defineOptions({
                 Examiner les comptes en attente
                 <span class="ml-1">({{ stats.pending_accounts }})</span>
             </Link>
+            <Link
+                href="/admin/trips"
+                class="rounded-md border px-4 py-2 text-sm font-medium"
+            >
+                Modérer les trajets
+            </Link>
         </header>
 
         <section

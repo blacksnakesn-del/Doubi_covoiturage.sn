@@ -56,6 +56,9 @@ Cette commande active le compte existant et lui attribue le rôle administrateur
 Elle refuse les comptes dont l'adresse email n'est pas vérifiée.
 Le tableau de bord administrateur affiche les comptes actifs, les validations en
 attente, les trajets à venir et les indicateurs de réservation.
+Il donne aussi accès à la modération des trajets : recherche et filtres par statut,
+avec annulation des trajets publiés ou complets à venir et de leurs réservations
+en attente ou confirmées.
 
 ## Gestion d'entreprise
 

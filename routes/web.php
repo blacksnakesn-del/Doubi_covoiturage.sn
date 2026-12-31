@@ -3,9 +3,16 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
+use App\Http\Controllers\PublicTripController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
+
+Route::get('trips', [PublicTripController::class, 'index'])->name('trips.index');
+Route::get('trips/{trip}', [PublicTripController::class, 'show'])->name('trips.show');
+Route::post('trips/{trip}/reserve', [PublicTripController::class, 'reserve'])
+    ->middleware('throttle:10,1')
+    ->name('trips.reserve');
 
 Route::middleware('guest')->group(function () {
     Route::get('register/driver', [DriverRegistrationController::class, 'create'])

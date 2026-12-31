@@ -7,6 +7,7 @@ use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\User;
+use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,6 +24,7 @@ class PublicReservationTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('reservations/Show')
                 ->where('reservation.status', 'pending')
+                ->where('reservation.can_cancel', true)
                 ->where('reservation.seats', 2)
                 ->where('reservation.trip.origin', 'Dakar')
                 ->missing('reservation.passenger_name')
@@ -41,7 +43,95 @@ class PublicReservationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('reservations/Show')
-                ->where('reservation.status', 'confirmed'));
+                ->where('reservation.status', 'confirmed')
+                ->where('reservation.can_cancel', true));
+    }
+
+    public function test_passenger_can_cancel_pending_reservation_without_changing_trip_capacity()
+    {
+        $reservation = $this->createReservation();
+
+        $this->post(route('reservations.cancel', $reservation->public_token))
+            ->assertRedirect(route('reservations.show', $reservation->public_token));
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Cancelled,
+        ]);
+        $this->assertDatabaseHas('trips', [
+            'id' => $reservation->trip_id,
+            'available_seats' => 3,
+            'status' => TripStatus::Published,
+        ]);
+        $this->assertGuest();
+    }
+
+    public function test_passenger_can_cancel_confirmed_full_trip_reservation_and_restore_places()
+    {
+        $reservation = $this->createReservation(
+            status: ReservationStatus::Confirmed,
+            seats: 4,
+            availableSeats: 0,
+            tripStatus: TripStatus::Full,
+        );
+
+        $this->post(route('reservations.cancel', $reservation->public_token))
+            ->assertRedirect(route('reservations.show', $reservation->public_token));
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Cancelled,
+        ]);
+        $this->assertDatabaseHas('trips', [
+            'id' => $reservation->trip_id,
+            'available_seats' => 4,
+            'status' => TripStatus::Published,
+        ]);
+    }
+
+    public function test_passenger_cannot_cancel_refused_or_already_cancelled_reservation()
+    {
+        $reservation = $this->createReservation(status: ReservationStatus::Refused);
+        $cancelledReservation = $this->createReservation(status: ReservationStatus::Cancelled);
+
+        $this->post(route('reservations.cancel', $reservation->public_token))
+            ->assertSessionHasErrors('reservation');
+
+        $this->post(route('reservations.cancel', $cancelledReservation->public_token))
+            ->assertSessionHasErrors('reservation');
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Refused,
+        ]);
+    }
+
+    public function test_passenger_cannot_cancel_reservation_after_departure()
+    {
+        $reservation = $this->createReservation(
+            status: ReservationStatus::Confirmed,
+            availableSeats: 1,
+            departureAt: now()->subMinute(),
+        );
+
+        $this->post(route('reservations.cancel', $reservation->public_token))
+            ->assertSessionHasErrors('reservation');
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Confirmed,
+        ]);
+        $this->assertDatabaseHas('trips', [
+            'id' => $reservation->trip_id,
+            'available_seats' => 1,
+            'status' => TripStatus::Published,
+        ]);
+    }
+
+    public function test_unknown_private_token_cannot_cancel_a_reservation()
+    {
+        $this->post(route('reservations.cancel', '00000000-0000-4000-8000-000000000000'))
+            ->assertNotFound();
     }
 
     public function test_unknown_tracking_token_returns_not_found()
@@ -58,19 +148,24 @@ class PublicReservationTest extends TestCase
         $this->assertArrayNotHasKey('public_token', $reservation->toArray());
     }
 
-    private function createReservation(): Reservation
-    {
+    private function createReservation(
+        ReservationStatus $status = ReservationStatus::Pending,
+        int $seats = 2,
+        int $availableSeats = 3,
+        TripStatus $tripStatus = TripStatus::Published,
+        ?DateTimeInterface $departureAt = null,
+    ): Reservation {
         $driver = User::factory()->create();
 
         $trip = Trip::create([
             'driver_id' => $driver->id,
             'origin' => 'Dakar',
             'destination' => 'Thiès',
-            'departure_at' => now()->addDay(),
+            'departure_at' => $departureAt ?? now()->addDay(),
             'price' => 2500,
             'total_seats' => 4,
-            'available_seats' => 3,
-            'status' => TripStatus::Published,
+            'available_seats' => $availableSeats,
+            'status' => $tripStatus,
         ]);
 
         return Reservation::create([
@@ -78,9 +173,9 @@ class PublicReservationTest extends TestCase
             'passenger_name' => 'Awa Diop',
             'passenger_phone' => '+221 77 123 45 67',
             'passenger_email' => 'awa@example.com',
-            'seats' => 2,
-            'total_amount' => 5000,
-            'status' => ReservationStatus::Pending,
+            'seats' => $seats,
+            'total_amount' => 2500 * $seats,
+            'status' => $status,
         ]);
     }
 }

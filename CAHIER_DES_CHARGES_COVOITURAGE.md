@@ -117,7 +117,8 @@ Cette inventaire est une hypothèse fonctionnelle issue de l'analyse de l'interf
 - Créer une réservation avec un statut initial clairement identifiable.
 - Mettre à jour les places disponibles après confirmation.
 - Permettre au conducteur d'accepter ou de refuser une demande.
-- Permettre au passager d'annuler selon les règles définies.
+- Permettre au passager d'annuler une demande en attente ou acceptée jusqu'au départ, sans frais dans le périmètre actuel.
+- Restituer les places disponibles lorsqu'une réservation acceptée est annulée avant le départ.
 - Afficher l'historique des réservations.
 - Empêcher une réservation dépassant les places disponibles.
 
@@ -323,7 +324,7 @@ Le projet est considéré comme fonctionnel lorsqu'il respecte les conditions su
 - Paiement intégré ou réservation gratuite.
 - Vérification obligatoire des conducteurs.
 - Vérification des documents du véhicule.
-- Délai et frais éventuels d'annulation.
+- Modalités de remboursement si un paiement est intégré.
 - Fonctionnalité de notation.
 - Messagerie interne.
 - Suivi GPS en temps réel.

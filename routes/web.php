@@ -23,6 +23,10 @@ Route::get('reservations/{token}', [PublicReservationController::class, 'show'])
     ->middleware('throttle:30,1')
     ->whereUuid('token')
     ->name('reservations.show');
+Route::post('reservations/{token}/cancel', [PublicReservationController::class, 'cancel'])
+    ->middleware('throttle:10,1')
+    ->whereUuid('token')
+    ->name('reservations.cancel');
 
 Route::middleware('guest')->group(function () {
     Route::get('register/driver', [DriverRegistrationController::class, 'create'])

@@ -63,6 +63,12 @@ l'invitation avant d'être rattaché à l'équipe. L'entreprise peut ensuite gé
 ses véhicules, les affecter à ses conducteurs et consulter les trajets de son
 équipe. Les conducteurs continuent à publier et gérer leurs propres trajets.
 
+## Annulation d'une réservation passager
+
+Le passager peut annuler une demande en attente ou acceptée depuis son lien privé,
+jusqu'au départ du trajet. L'annulation d'une réservation acceptée restitue les
+places disponibles ; aucun frais ni paiement n'est actuellement appliqué.
+
 ## Vérifications
 
 ```bash

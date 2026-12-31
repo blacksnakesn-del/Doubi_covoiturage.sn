@@ -54,6 +54,8 @@ php artisan app:make-admin admin@example.com
 
 Cette commande active le compte existant et lui attribue le rôle administrateur.
 Elle refuse les comptes dont l'adresse email n'est pas vérifiée.
+Le tableau de bord administrateur affiche les comptes actifs, les validations en
+attente, les trajets à venir et les indicateurs de réservation.
 
 ## Gestion d'entreprise
 

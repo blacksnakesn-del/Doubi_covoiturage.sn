@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ProfessionalAccountController;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
@@ -57,8 +58,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('role:company')
         ->name('dashboard.company');
 
-    Route::inertia('dashboard/admin', 'Dashboard')
-        ->middleware('role:admin')
+    Route::get('dashboard/admin', AdminDashboardController::class)
+        ->middleware(['role:admin', 'active'])
         ->name('dashboard.admin');
 
     Route::middleware(['role:driver', 'active'])

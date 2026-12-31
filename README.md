@@ -1,0 +1,53 @@
+# DOUBI Transport — Covoiturage
+
+Socle de l'application de covoiturage basé sur Laravel, Vue 3, Inertia.js,
+TypeScript et Tailwind CSS. Le starter kit inclut l'authentification et les
+pages de compte.
+
+## Prérequis
+
+- PHP 8.3 ou supérieur avec PDO SQLite (`pdo_sqlite`)
+- Composer
+- Node.js et npm
+
+## Installation
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+npm install
+```
+
+Si le fichier SQLite existe déjà, `touch` le conserve sans le vider.
+
+## Développement
+
+Dans deux terminaux à la racine du projet :
+
+```bash
+php artisan serve
+```
+
+```bash
+npm run dev
+```
+
+L'application est disponible sur `http://localhost:8000`.
+
+## Spécification
+
+Le périmètre fonctionnel est décrit dans
+[CAHIER_DES_CHARGES_COVOITURAGE.md](./CAHIER_DES_CHARGES_COVOITURAGE.md).
+Il doit être validé avant toute implémentation détaillée des 11 écrans.
+
+## Vérifications
+
+```bash
+php artisan test
+npm run check
+npm run types:check
+npm run build
+```

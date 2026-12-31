@@ -72,7 +72,7 @@ class PublicTripController extends Controller
             'seats' => ['required', 'integer', 'min:1', 'max:9'],
         ]);
 
-        DB::transaction(function () use ($trip, $validated): void {
+        $reservation = DB::transaction(function () use ($trip, $validated): Reservation {
             $trip = Trip::query()->whereKey($trip->id)->lockForUpdate()->firstOrFail();
 
             if ($validated['seats'] > $trip->available_seats) {
@@ -81,7 +81,7 @@ class PublicTripController extends Controller
                 ]);
             }
 
-            Reservation::create([
+            return Reservation::create([
                 'trip_id' => $trip->id,
                 'passenger_name' => $validated['passenger_name'],
                 'passenger_phone' => $validated['passenger_phone'],
@@ -92,8 +92,11 @@ class PublicTripController extends Controller
             ]);
         });
 
-        return redirect()
-            ->route('trips.show', $trip)
-            ->with('success', 'Votre demande de réservation a été envoyée au conducteur.');
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Votre demande de réservation a été envoyée au conducteur.',
+        ]);
+
+        return redirect()->route('reservations.show', $reservation->public_token);
     }
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
 use App\Http\Controllers\DriverReservationController;
 use App\Http\Controllers\DriverTripController;
+use App\Http\Controllers\PublicReservationController;
 use App\Http\Controllers\PublicTripController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,10 @@ Route::get('trips/{trip}', [PublicTripController::class, 'show'])->name('trips.s
 Route::post('trips/{trip}/reserve', [PublicTripController::class, 'reserve'])
     ->middleware('throttle:10,1')
     ->name('trips.reserve');
+Route::get('reservations/{token}', [PublicReservationController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->whereUuid('token')
+    ->name('reservations.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('register/driver', [DriverRegistrationController::class, 'create'])

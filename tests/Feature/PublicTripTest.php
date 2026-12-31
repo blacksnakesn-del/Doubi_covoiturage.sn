@@ -80,8 +80,10 @@ class PublicTripTest extends TestCase
         ]);
 
         $response
-            ->assertRedirect(route('trips.show', $trip))
-            ->assertSessionHas('success');
+            ->assertRedirect(route(
+                'reservations.show',
+                Reservation::query()->where('trip_id', $trip->id)->value('public_token'),
+            ));
 
         $this->assertDatabaseHas('reservations', [
             'trip_id' => $trip->id,

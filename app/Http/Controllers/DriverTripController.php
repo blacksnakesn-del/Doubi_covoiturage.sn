@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Models\Trip;
 use App\Models\Vehicle;
@@ -133,7 +134,12 @@ class DriverTripController extends Controller
             409,
         );
 
-        abort_if($trip->reservations()->exists(), 409);
+        abort_if(
+            $trip->reservations()
+                ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Confirmed])
+                ->exists(),
+            409,
+        );
     }
 
     private function ensureSeatsFitVehicle(int $seats, int $vehicleSeats): void

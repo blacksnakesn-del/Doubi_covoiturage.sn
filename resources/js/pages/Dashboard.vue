@@ -33,6 +33,16 @@ defineOptions({
         >
             Mes trajets
         </Link>
+        <Link
+            v-if="
+                page.props.auth.user.role === 'driver' &&
+                page.props.auth.user.status === 'active'
+            "
+            href="/driver/reservations"
+            class="w-fit rounded-md border px-4 py-2 text-sm font-medium"
+        >
+            Demandes de réservation
+        </Link>
         <p
             v-else-if="
                 page.props.auth.user.role === 'driver' &&

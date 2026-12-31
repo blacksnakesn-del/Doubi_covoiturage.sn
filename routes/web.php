@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\CompanyRegistrationController;
 use App\Http\Controllers\Auth\DriverRegistrationController;
+use App\Http\Controllers\DriverReservationController;
 use App\Http\Controllers\DriverTripController;
 use App\Http\Controllers\PublicTripController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{trip}/edit', 'edit')->name('edit');
             Route::put('/{trip}', 'update')->name('update');
             Route::post('/{trip}/cancel', 'cancel')->name('cancel');
+        });
+
+    Route::middleware(['role:driver', 'active'])
+        ->prefix('driver/reservations')
+        ->name('driver.reservations.')
+        ->controller(DriverReservationController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/{reservation}/accept', 'accept')->name('accept');
+            Route::post('/{reservation}/refuse', 'refuse')->name('refuse');
         });
 });
 

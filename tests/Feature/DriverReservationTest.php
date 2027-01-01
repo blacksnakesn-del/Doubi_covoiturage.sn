@@ -11,6 +11,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Notifications\Channels\TwilioSmsChannel;
 use App\Notifications\ReservationDecisionNotification;
+use App\Notifications\ReservationReminderNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -71,6 +72,99 @@ class DriverReservationTest extends TestCase
         );
     }
 
+    public function test_confirming_a_reservation_schedules_reminders_24_hours_and_1_hour_before_departure()
+    {
+        $now = now()->startOfSecond();
+        $this->travelTo($now);
+        $departureAt = $now->copy()->addDays(2);
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $trip = $this->createTrip($driver, availableSeats: 2);
+        $trip->update(['departure_at' => $departureAt]);
+        $reservation = $this->createReservation($trip);
+
+        $this->actingAs($driver)
+            ->post(route('driver.reservations.accept', $reservation))
+            ->assertRedirect(route('driver.reservations.index'));
+
+        Notification::assertSentOnDemandTimes(ReservationReminderNotification::class, 2);
+        Notification::assertSentOnDemand(
+            ReservationReminderNotification::class,
+            fn ($notification, array $channels): bool => $channels === [
+                'mail',
+                TwilioSmsChannel::class,
+            ] && $notification->delay->equalTo($departureAt->copy()->subHours(24)),
+        );
+        Notification::assertSentOnDemand(
+            ReservationReminderNotification::class,
+            fn ($notification, array $channels): bool => $channels === [
+                'mail',
+                TwilioSmsChannel::class,
+            ] && $notification->delay->equalTo($departureAt->copy()->subHour()),
+        );
+    }
+
+    public function test_confirmation_within_24_hours_only_schedules_the_1_hour_reminder()
+    {
+        $now = now()->startOfSecond();
+        $this->travelTo($now);
+        $departureAt = $now->copy()->addHours(12);
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $trip = $this->createTrip($driver, availableSeats: 2);
+        $trip->update(['departure_at' => $departureAt]);
+        $reservation = $this->createReservation($trip);
+
+        $this->actingAs($driver)
+            ->post(route('driver.reservations.accept', $reservation))
+            ->assertRedirect(route('driver.reservations.index'));
+
+        Notification::assertSentOnDemandTimes(ReservationReminderNotification::class, 1);
+        Notification::assertSentOnDemand(
+            ReservationReminderNotification::class,
+            fn ($notification): bool => $notification->delay->equalTo($departureAt->copy()->subHour()),
+        );
+    }
+
+    public function test_confirmation_within_1_hour_of_departure_schedules_no_reminder()
+    {
+        $now = now()->startOfSecond();
+        $this->travelTo($now);
+        $departureAt = $now->copy()->addMinutes(30);
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $trip = $this->createTrip($driver, availableSeats: 2);
+        $trip->update(['departure_at' => $departureAt]);
+        $reservation = $this->createReservation($trip);
+
+        $this->actingAs($driver)
+            ->post(route('driver.reservations.accept', $reservation))
+            ->assertRedirect(route('driver.reservations.index'));
+
+        Notification::assertSentOnDemandTimes(ReservationReminderNotification::class, 0);
+    }
+
+    public function test_scheduled_reminders_are_suppressed_after_cancellation_or_departure()
+    {
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $trip = $this->createTrip($driver);
+        $reservation = $this->createReservation($trip, status: ReservationStatus::Confirmed);
+        $reminder = new ReservationReminderNotification($reservation, 24);
+        $recipient = Notification::route('twilio', $reservation->passenger_phone);
+
+        $this->assertTrue($reminder->shouldSend($recipient, TwilioSmsChannel::class));
+
+        $reservation->update(['status' => ReservationStatus::Cancelled]);
+        $this->assertFalse($reminder->shouldSend($recipient, TwilioSmsChannel::class));
+
+        $reservation->update(['status' => ReservationStatus::Confirmed]);
+        $trip->update(['status' => TripStatus::Cancelled]);
+        $this->assertFalse($reminder->shouldSend($recipient, TwilioSmsChannel::class));
+
+        $trip->update([
+            'status' => TripStatus::Published,
+            'departure_at' => now()->subMinute(),
+        ]);
+        $this->assertFalse($reminder->shouldSend($recipient, TwilioSmsChannel::class));
+    }
+
     public function test_driver_cannot_accept_reservation_when_not_enough_seats_remain()
     {
         $driver = User::factory()->create(['role' => UserRole::Driver]);
@@ -118,6 +212,7 @@ class DriverReservationTest extends TestCase
                 TwilioSmsChannel::class,
             ],
         );
+        Notification::assertSentOnDemandTimes(ReservationReminderNotification::class, 0);
     }
 
     public function test_driver_decision_sends_sms_when_passenger_did_not_provide_email()

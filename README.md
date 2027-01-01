@@ -99,6 +99,12 @@ lancer un worker en développement et en configurer un en production :
 php artisan queue:work
 ```
 
+Après confirmation d'une réservation, le passager reçoit un rappel 24 heures
+avant le départ et un autre une heure avant. Seuls les rappels dont l'heure
+n'est pas passée au moment de la confirmation sont programmés. Les rappels en
+attente sont ignorés si la réservation ou le trajet est annulé ou si le départ
+a déjà eu lieu.
+
 Les erreurs Twilio sont journalisées par le worker et retentées jusqu'à trois
 fois. Les numéros qui ne sont pas au format E.164 sont consignés puis ignorés
 pour l'envoi SMS.

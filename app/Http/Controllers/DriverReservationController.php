@@ -7,8 +7,10 @@ use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
 use App\Notifications\ReservationDecisionNotification;
+use App\Notifications\ReservationReminderNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -125,5 +127,22 @@ class DriverReservationController extends Controller
         }
 
         $recipient->notify(new ReservationDecisionNotification($reservation, $decision));
+
+        if ($decision === ReservationStatus::Confirmed) {
+            $this->scheduleReminders($reservation, $recipient);
+        }
+    }
+
+    private function scheduleReminders(Reservation $reservation, AnonymousNotifiable $recipient): void
+    {
+        foreach ([24, 1] as $hoursBeforeDeparture) {
+            $sendAt = $reservation->trip->departure_at->copy()->subHours($hoursBeforeDeparture);
+
+            if ($sendAt->isFuture()) {
+                $recipient->notify(
+                    (new ReservationReminderNotification($reservation, $hoursBeforeDeparture))->delay($sendAt),
+                );
+            }
+        }
     }
 }

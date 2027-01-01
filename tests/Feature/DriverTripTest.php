@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -9,12 +10,22 @@ use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Notifications\Channels\TwilioSmsChannel;
+use App\Notifications\TripCancelledNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class DriverTripTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+    }
 
     public function test_driver_can_view_trip_management_page()
     {
@@ -129,6 +140,37 @@ class DriverTripTest extends TestCase
             'id' => $trip->id,
             'status' => TripStatus::Cancelled,
         ]);
+    }
+
+    public function test_driver_trip_cancellation_cancels_active_reservations_and_notifies_passengers()
+    {
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $vehicle = $this->createVehicle($driver);
+        $trip = $this->createTrip($driver, $vehicle);
+        $reservation = Reservation::create([
+            'trip_id' => $trip->id,
+            'passenger_name' => 'Awa Diop',
+            'passenger_phone' => '+221 77 123 45 67',
+            'passenger_email' => null,
+            'seats' => 1,
+            'total_amount' => 2500,
+            'status' => ReservationStatus::Confirmed,
+        ]);
+
+        $this->actingAs($driver)
+            ->post(route('driver.trips.cancel', $trip))
+            ->assertRedirect(route('driver.trips.index'));
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Cancelled,
+        ]);
+        Notification::assertSentOnDemand(
+            TripCancelledNotification::class,
+            fn ($notification, array $channels, $notifiable): bool => $channels === [
+                TwilioSmsChannel::class,
+            ] && $notifiable->routes['twilio'] === '+221 77 123 45 67',
+        );
     }
 
     public function test_driver_cannot_manage_another_drivers_trip()

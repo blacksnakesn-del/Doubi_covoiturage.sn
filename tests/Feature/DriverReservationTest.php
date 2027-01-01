@@ -9,12 +9,22 @@ use App\Enums\UserStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\User;
+use App\Notifications\Channels\TwilioSmsChannel;
+use App\Notifications\ReservationDecisionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class DriverReservationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+    }
 
     public function test_driver_sees_only_reservations_for_their_trips()
     {
@@ -51,6 +61,14 @@ class DriverReservationTest extends TestCase
             'available_seats' => 0,
             'status' => TripStatus::Full,
         ]);
+        Notification::assertSentOnDemand(
+            ReservationDecisionNotification::class,
+            fn ($notification, array $channels, $notifiable): bool => $channels === [
+                'mail',
+                TwilioSmsChannel::class,
+            ] && $notifiable->routes['mail'] === 'awa@example.com'
+                && $notifiable->routes['twilio'] === '+221 77 123 45 67',
+        );
     }
 
     public function test_driver_cannot_accept_reservation_when_not_enough_seats_remain()
@@ -93,6 +111,32 @@ class DriverReservationTest extends TestCase
             'available_seats' => 2,
             'status' => TripStatus::Published,
         ]);
+        Notification::assertSentOnDemand(
+            ReservationDecisionNotification::class,
+            fn ($notification, array $channels): bool => $channels === [
+                'mail',
+                TwilioSmsChannel::class,
+            ],
+        );
+    }
+
+    public function test_driver_decision_sends_sms_when_passenger_did_not_provide_email()
+    {
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $reservation = $this->createReservation($this->createTrip($driver));
+        $reservation->update(['passenger_email' => null]);
+
+        $this->actingAs($driver)
+            ->post(route('driver.reservations.refuse', $reservation))
+            ->assertRedirect(route('driver.reservations.index'));
+
+        Notification::assertSentOnDemand(
+            ReservationDecisionNotification::class,
+            fn ($notification, array $channels, $notifiable): bool => $channels === [
+                TwilioSmsChannel::class,
+            ] && ! array_key_exists('mail', $notifiable->routes)
+                && $notifiable->routes['twilio'] === '+221 77 123 45 67',
+        );
     }
 
     public function test_driver_can_refuse_pending_reservation_after_trip_becomes_full()

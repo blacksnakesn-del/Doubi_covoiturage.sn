@@ -75,6 +75,34 @@ Le passager peut annuler une demande en attente ou acceptée depuis son lien pri
 jusqu'au départ du trajet. L'annulation d'une réservation acceptée restitue les
 places disponibles ; aucun frais ni paiement n'est actuellement appliqué.
 
+## Notifications de réservation
+
+Les demandes, décisions et annulations sont notifiées par email et SMS. L'email
+du passager est facultatif : le SMS est envoyé à son numéro de téléphone. Les
+numéros SMS doivent inclure le code pays au format E.164, par exemple
+`+221771234567`; les espaces, tirets et parenthèses sont ignorés.
+
+Configurer un transport email actif ainsi que les variables Twilio dans `.env` :
+
+```dotenv
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_MESSAGING_SERVICE_SID=
+# Ou, si aucun Messaging Service n'est utilisé :
+TWILIO_FROM_NUMBER=
+```
+
+Les notifications sont mises en file d'attente. Avec `QUEUE_CONNECTION=database`,
+lancer un worker en développement et en configurer un en production :
+
+```bash
+php artisan queue:work
+```
+
+Les erreurs Twilio sont journalisées par le worker et retentées jusqu'à trois
+fois. Les numéros qui ne sont pas au format E.164 sont consignés puis ignorés
+pour l'envoi SMS.
+
 ## Vérifications
 
 ```bash

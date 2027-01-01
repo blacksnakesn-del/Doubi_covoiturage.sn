@@ -7,8 +7,22 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
+/**
+ * @property int $id
+ * @property int $trip_id
+ * @property string $public_token
+ * @property string $passenger_name
+ * @property string $passenger_phone
+ * @property string|null $passenger_email
+ * @property int $seats
+ * @property int $total_amount
+ * @property ReservationStatus $status
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 #[Hidden(['public_token'])]
 class Reservation extends Model
 {
@@ -41,6 +55,9 @@ class Reservation extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<Trip, $this>
+     */
     public function trip(): BelongsTo
     {
         return $this->belongsTo(Trip::class);

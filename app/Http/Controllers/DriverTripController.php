@@ -5,12 +5,16 @@ namespace App\Http\Controllers;
 use App\Enums\CompanyMembershipStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
+use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\Vehicle;
+use App\Notifications\TripCancelledNotification;
+use App\Services\TripCancellationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -87,16 +91,17 @@ class DriverTripController extends Controller
             ->with('success', 'Votre trajet a été modifié.');
     }
 
-    public function cancel(Request $request, Trip $trip): RedirectResponse
-    {
+    public function cancel(
+        Request $request,
+        Trip $trip,
+        TripCancellationService $cancellationService,
+    ): RedirectResponse {
         $this->ensureOwnsTrip($request, $trip);
-        abort_unless(
-            in_array($trip->status, [TripStatus::Published, TripStatus::Full], true)
-                && $trip->departure_at->isFuture(),
-            409,
-        );
+        $reservations = $cancellationService->cancel($trip);
 
-        $trip->update(['status' => TripStatus::Cancelled]);
+        foreach ($reservations as $reservation) {
+            $this->notifyPassenger($reservation);
+        }
 
         return redirect()
             ->route('driver.trips.index')
@@ -135,6 +140,17 @@ class DriverTripController extends Controller
     private function ensureOwnsTrip(Request $request, Trip $trip): void
     {
         abort_unless($trip->driver_id === $request->user()->id, 404);
+    }
+
+    private function notifyPassenger(Reservation $reservation): void
+    {
+        $recipient = Notification::route('twilio', $reservation->passenger_phone);
+
+        if ($reservation->passenger_email !== null) {
+            $recipient->route('mail', $reservation->passenger_email);
+        }
+
+        $recipient->notify(new TripCancelledNotification($reservation));
     }
 
     private function ensureTripCanBeEdited(Trip $trip): void

@@ -7,13 +7,22 @@ use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\User;
+use App\Notifications\PassengerCancelledReservationNotification;
 use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class PublicReservationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+    }
 
     public function test_passenger_can_track_reservation_without_an_account()
     {
@@ -64,6 +73,10 @@ class PublicReservationTest extends TestCase
             'status' => TripStatus::Published,
         ]);
         $this->assertGuest();
+        Notification::assertSentTo(
+            $reservation->trip->driver,
+            PassengerCancelledReservationNotification::class,
+        );
     }
 
     public function test_passenger_can_cancel_confirmed_full_trip_reservation_and_restore_places()

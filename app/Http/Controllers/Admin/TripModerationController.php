@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Reservation;
 use App\Models\Trip;
+use App\Notifications\AdminCancelledTripNotification;
+use App\Notifications\TripCancelledNotification;
+use App\Services\TripCancellationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -65,23 +68,15 @@ class TripModerationController extends Controller
         ]);
     }
 
-    public function cancel(Trip $trip): RedirectResponse
+    public function cancel(Trip $trip, TripCancellationService $cancellationService): RedirectResponse
     {
-        DB::transaction(function () use ($trip): void {
-            $lockedTrip = Trip::query()->whereKey($trip->id)->lockForUpdate()->firstOrFail();
+        $reservations = $cancellationService->cancel($trip);
+        $trip->refresh()->load('driver');
+        Notification::send($trip->driver, new AdminCancelledTripNotification($trip));
 
-            if (! in_array($lockedTrip->status, [TripStatus::Published, TripStatus::Full], true)
-                || ! $lockedTrip->departure_at->isFuture()) {
-                throw ValidationException::withMessages([
-                    'trip' => 'Seul un trajet publié ou complet dont le départ est à venir peut être annulé.',
-                ]);
-            }
-
-            $lockedTrip->update(['status' => TripStatus::Cancelled]);
-            $lockedTrip->reservations()
-                ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Confirmed])
-                ->update(['status' => ReservationStatus::Cancelled]);
-        });
+        foreach ($reservations as $reservation) {
+            $this->notifyPassenger($reservation);
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -89,5 +84,16 @@ class TripModerationController extends Controller
         ]);
 
         return redirect()->route('admin.trips.index');
+    }
+
+    private function notifyPassenger(Reservation $reservation): void
+    {
+        $recipient = Notification::route('twilio', $reservation->passenger_phone);
+
+        if ($reservation->passenger_email !== null) {
+            $recipient->route('mail', $reservation->passenger_email);
+        }
+
+        $recipient->notify(new TripCancelledNotification($reservation));
     }
 }

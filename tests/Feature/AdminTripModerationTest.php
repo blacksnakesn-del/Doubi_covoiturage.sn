@@ -9,12 +9,22 @@ use App\Enums\UserStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\User;
+use App\Notifications\AdminCancelledTripNotification;
+use App\Notifications\TripCancelledNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AdminTripModerationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+    }
 
     public function test_admin_can_list_trips_and_filter_by_status_and_search(): void
     {
@@ -72,6 +82,8 @@ class AdminTripModerationTest extends TestCase
             'trip_id' => $trip->id,
             'status' => ReservationStatus::Refused,
         ]);
+        Notification::assertSentTo($driver, AdminCancelledTripNotification::class);
+        Notification::assertSentOnDemandTimes(TripCancelledNotification::class, 2);
     }
 
     public function test_admin_cannot_cancel_past_completed_or_already_cancelled_trip(): void

@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
+use App\Notifications\PassengerCancelledReservationNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -90,6 +91,11 @@ class PublicReservationController extends Controller
 
             $lockedReservation->update(['status' => ReservationStatus::Cancelled]);
         });
+
+        $reservation->refresh()->load('trip.driver');
+        $reservation->trip->driver->notify(
+            new PassengerCancelledReservationNotification($reservation),
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

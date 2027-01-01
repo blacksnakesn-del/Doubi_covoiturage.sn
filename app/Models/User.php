@@ -81,4 +81,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return $this->hasMany(self::class, 'company_id');
     }
+
+    public function routeNotificationForTwilio(): ?string
+    {
+        return $this->phone;
+    }
 }

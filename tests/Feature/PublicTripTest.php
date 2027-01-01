@@ -7,12 +7,22 @@ use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
 use App\Models\User;
+use App\Notifications\Channels\TwilioSmsChannel;
+use App\Notifications\NewReservationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class PublicTripTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+    }
 
     public function test_public_trip_search_can_be_rendered()
     {
@@ -95,6 +105,14 @@ class PublicTripTest extends TestCase
 
         $this->assertGuest();
         $this->assertDatabaseCount('users', 1);
+        Notification::assertSentTo(
+            $driver,
+            NewReservationNotification::class,
+            fn ($notification, array $channels): bool => $channels === [
+                'mail',
+                TwilioSmsChannel::class,
+            ],
+        );
     }
 
     public function test_reservation_cannot_exceed_available_seats()

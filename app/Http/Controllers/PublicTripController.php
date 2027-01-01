@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
+use App\Notifications\NewReservationNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,14 +29,10 @@ class PublicTripController extends Controller
             ->with(['driver:id,name', 'vehicle:id,brand,model,color,seats'])
             ->where('status', TripStatus::Published)
             ->where('departure_at', '>=', now())
-            ->when($validated['origin'] ?? null, fn ($query, $origin) =>
-                $query->where('origin', 'like', '%' . $origin . '%'))
-            ->when($validated['destination'] ?? null, fn ($query, $destination) =>
-                $query->where('destination', 'like', '%' . $destination . '%'))
-            ->when($validated['date'] ?? null, fn ($query, $date) =>
-                $query->whereDate('departure_at', $date))
-            ->when($validated['seats'] ?? null, fn ($query, $seats) =>
-                $query->where('available_seats', '>=', $seats))
+            ->when($validated['origin'] ?? null, fn ($query, $origin) => $query->where('origin', 'like', '%'.$origin.'%'))
+            ->when($validated['destination'] ?? null, fn ($query, $destination) => $query->where('destination', 'like', '%'.$destination.'%'))
+            ->when($validated['date'] ?? null, fn ($query, $date) => $query->whereDate('departure_at', $date))
+            ->when($validated['seats'] ?? null, fn ($query, $seats) => $query->where('available_seats', '>=', $seats))
             ->orderBy('departure_at')
             ->paginate(12)
             ->withQueryString();
@@ -91,6 +88,9 @@ class PublicTripController extends Controller
                 'status' => ReservationStatus::Pending,
             ]);
         });
+
+        $trip->loadMissing('driver');
+        $trip->driver->notify(new NewReservationNotification($reservation));
 
         Inertia::flash('toast', [
             'type' => 'success',

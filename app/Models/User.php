@@ -31,6 +31,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $driver_license_path
  * @property UserRole $role
  * @property UserStatus $status
+ * @property int|null $company_id
+ * @property CompanyMembershipStatus|null $company_membership_status
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -62,21 +64,33 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         ];
     }
 
+    /**
+     * @return HasOne<CompanyProfile, $this>
+     */
     public function companyProfile(): HasOne
     {
         return $this->hasOne(CompanyProfile::class);
     }
 
+    /**
+     * @return HasMany<Vehicle, $this>
+     */
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(self::class, 'company_id');
     }
 
+    /**
+     * @return HasMany<User, $this>
+     */
     public function companyDrivers(): HasMany
     {
         return $this->hasMany(self::class, 'company_id');

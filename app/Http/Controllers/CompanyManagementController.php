@@ -93,7 +93,8 @@ class CompanyManagementController extends Controller
             return $driver;
         });
 
-        $driver->notify(new CompanyDriverInvitation($request->user()));
+        $companyProfile = $request->user()->companyProfile()->firstOrFail();
+        $driver->notify(new CompanyDriverInvitation($companyProfile));
 
         return back()->with('success', 'L’invitation a été envoyée au conducteur.');
     }

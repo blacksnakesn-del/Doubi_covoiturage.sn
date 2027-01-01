@@ -44,7 +44,7 @@ class DriverTripController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateTrip($request);
-        $vehicle = Vehicle::query()->findOrFail($validated['vehicle_id']);
+        $vehicle = Vehicle::query()->whereKey($validated['vehicle_id'])->firstOrFail();
 
         $this->ensureSeatsFitVehicle($validated['total_seats'], $vehicle->seats);
 
@@ -77,7 +77,7 @@ class DriverTripController extends Controller
         $this->ensureTripCanBeEdited($trip);
 
         $validated = $this->validateTrip($request);
-        $vehicle = Vehicle::query()->findOrFail($validated['vehicle_id']);
+        $vehicle = Vehicle::query()->whereKey($validated['vehicle_id'])->firstOrFail();
 
         $this->ensureSeatsFitVehicle($validated['total_seats'], $vehicle->seats);
 

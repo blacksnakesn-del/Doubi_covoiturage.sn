@@ -26,7 +26,13 @@ class PublicTripController extends Controller
         ]);
 
         $trips = Trip::query()
-            ->with(['driver:id,name', 'vehicle:id,brand,model,color,seats'])
+            ->with([
+                'driver' => fn ($query) => $query
+                    ->select('id', 'name')
+                    ->withAvg('tripReviews', 'rating')
+                    ->withCount('tripReviews'),
+                'vehicle:id,brand,model,color,seats',
+            ])
             ->where('status', TripStatus::Published)
             ->where('departure_at', '>=', now())
             ->when($validated['origin'] ?? null, fn ($query, $origin) => $query->where('origin', 'like', '%'.$origin.'%'))
@@ -51,7 +57,13 @@ class PublicTripController extends Controller
         );
 
         return Inertia::render('trips/Show', [
-            'trip' => $trip->load(['driver:id,name', 'vehicle:id,brand,model,color,seats']),
+            'trip' => $trip->load([
+                'driver' => fn ($query) => $query
+                    ->select('id', 'name')
+                    ->withAvg('tripReviews', 'rating')
+                    ->withCount('tripReviews'),
+                'vehicle:id,brand,model,color,seats',
+            ]),
         ]);
     }
 
@@ -71,6 +83,11 @@ class PublicTripController extends Controller
 
         $reservation = DB::transaction(function () use ($trip, $validated): Reservation {
             $trip = Trip::query()->whereKey($trip->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless(
+                $trip->status === TripStatus::Published && $trip->departure_at->isFuture(),
+                409,
+            );
 
             if ($validated['seats'] > $trip->available_seats) {
                 throw ValidationException::withMessages([

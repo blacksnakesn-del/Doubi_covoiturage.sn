@@ -10,8 +10,11 @@ type Account = {
     email_verified: boolean;
     phone: string | null;
     role: 'driver' | 'company';
+    status: 'pending' | 'active' | 'rejected' | 'suspended';
     created_at: string;
     can_approve: boolean;
+    can_suspend: boolean;
+    can_reactivate: boolean;
     license_url: string | null;
     profile_photo_url: string | null;
     vehicles: Array<{
@@ -36,27 +39,95 @@ defineProps<{
         data: Account[];
         links: Array<{ url: string | null; label: string; active: boolean }>;
     };
+    filters: {
+        search: string;
+        role: string;
+        status: string;
+    };
+    statuses: Array<{ value: Account['status']; label: string }>;
 }>();
 
 const roleLabels = {
     driver: 'Conducteur',
     company: 'Entreprise',
 };
+
+const statusLabels: Record<Account['status'], string> = {
+    pending: 'En attente',
+    active: 'Actif',
+    rejected: 'Refusé',
+    suspended: 'Suspendu',
+};
 </script>
 
 <template>
-    <Head title="Validation des comptes professionnels" />
+    <Head title="Gestion des comptes professionnels" />
 
     <main class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
         <header>
             <h1 class="text-2xl font-semibold">
-                Comptes professionnels à valider
+                Gestion des comptes professionnels
             </h1>
             <p class="text-sm text-muted-foreground">
-                Vérifiez les informations et les justificatifs avant d’autoriser
-                l’accès.
+                Recherchez les comptes, examinez les demandes et gérez les
+                suspensions.
             </p>
         </header>
+
+        <form
+            method="get"
+            action="/admin/accounts"
+            class="grid gap-4 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+            <label class="grid gap-2 text-sm">
+                <span>Recherche</span>
+                <input
+                    type="search"
+                    name="search"
+                    :value="filters.search"
+                    placeholder="Nom, email, téléphone, entreprise"
+                    class="h-10 rounded-md border bg-background px-3"
+                />
+            </label>
+            <label class="grid gap-2 text-sm">
+                <span>Statut</span>
+                <select
+                    name="status"
+                    :value="filters.status"
+                    class="h-10 rounded-md border bg-background px-3"
+                >
+                    <option value="all">Tous les statuts</option>
+                    <option
+                        v-for="status in statuses"
+                        :key="status.value"
+                        :value="status.value"
+                    >
+                        {{ status.label }}
+                    </option>
+                </select>
+            </label>
+            <label class="grid gap-2 text-sm">
+                <span>Type de compte</span>
+                <select
+                    name="role"
+                    :value="filters.role"
+                    class="h-10 rounded-md border bg-background px-3"
+                >
+                    <option value="">Tous les types</option>
+                    <option value="driver">Conducteur</option>
+                    <option value="company">Entreprise</option>
+                </select>
+            </label>
+            <div class="flex items-end gap-2">
+                <Button type="submit">Filtrer</Button>
+                <Link
+                    href="/admin/accounts"
+                    class="rounded-md border px-3 py-2 text-sm"
+                >
+                    Réinitialiser
+                </Link>
+            </div>
+        </form>
 
         <section class="grid gap-5">
             <article
@@ -83,13 +154,16 @@ const roleLabels = {
                         </p>
                     </div>
                     <span class="rounded-full border px-2 py-1 text-xs">
-                        {{
-                            account.email_verified
-                                ? 'Email vérifié'
-                                : 'Email non vérifié'
-                        }}
+                        {{ statusLabels[account.status] }}
                     </span>
                 </header>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        account.email_verified
+                            ? 'Email vérifié'
+                            : 'Email non vérifié'
+                    }}
+                </p>
 
                 <img
                     v-if="
@@ -150,7 +224,9 @@ const roleLabels = {
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <a
-                        v-if="account.license_url"
+                        v-if="
+                            account.status === 'pending' && account.license_url
+                        "
                         :href="account.license_url"
                         target="_blank"
                         rel="noreferrer"
@@ -158,12 +234,16 @@ const roleLabels = {
                     >
                         Consulter le justificatif
                     </a>
-                    <span v-else class="text-sm text-destructive">
+                    <span
+                        v-else-if="account.status === 'pending'"
+                        class="text-sm text-destructive"
+                    >
                         Justificatif manquant
                     </span>
 
                     <div class="flex flex-wrap gap-2">
                         <Form
+                            v-if="account.status === 'pending'"
                             :action="`/admin/accounts/${account.id}/approve`"
                             method="post"
                             v-slot="{ errors, processing }"
@@ -177,6 +257,7 @@ const roleLabels = {
                             </Button>
                         </Form>
                         <Form
+                            v-if="account.status === 'pending'"
                             :action="`/admin/accounts/${account.id}/reject`"
                             method="post"
                             v-slot="{ processing }"
@@ -189,6 +270,30 @@ const roleLabels = {
                                 Refuser
                             </Button>
                         </Form>
+                        <Form
+                            v-if="account.can_suspend"
+                            :action="`/admin/accounts/${account.id}/suspend`"
+                            method="post"
+                            v-slot="{ processing }"
+                        >
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                :disabled="processing"
+                            >
+                                Suspendre
+                            </Button>
+                        </Form>
+                        <Form
+                            v-if="account.can_reactivate"
+                            :action="`/admin/accounts/${account.id}/reactivate`"
+                            method="post"
+                            v-slot="{ processing }"
+                        >
+                            <Button type="submit" :disabled="processing">
+                                Réactiver
+                            </Button>
+                        </Form>
                     </div>
                 </div>
             </article>
@@ -197,7 +302,7 @@ const roleLabels = {
                 v-if="accounts.data.length === 0"
                 class="rounded-xl border p-6 text-center text-muted-foreground"
             >
-                Aucun compte professionnel n’attend de validation.
+                Aucun compte professionnel ne correspond aux filtres.
             </p>
         </section>
 

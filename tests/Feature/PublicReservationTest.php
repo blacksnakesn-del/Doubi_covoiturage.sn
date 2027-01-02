@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\TripStatus;
 use App\Models\Reservation;
 use App\Models\Trip;
+use App\Models\TripReview;
 use App\Models\User;
 use App\Notifications\PassengerCancelledReservationNotification;
 use DateTimeInterface;
@@ -54,6 +55,84 @@ class PublicReservationTest extends TestCase
                 ->component('reservations/Show')
                 ->where('reservation.status', 'confirmed')
                 ->where('reservation.can_cancel', true));
+    }
+
+    public function test_passenger_can_review_a_completed_trip_once_using_the_private_link()
+    {
+        $reservation = $this->createReservation(
+            status: ReservationStatus::Completed,
+            tripStatus: TripStatus::Completed,
+            departureAt: now()->subDay(),
+        );
+
+        $this->get(route('reservations.show', $reservation->public_token))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('reservation.can_review', true)
+                ->where('reservation.review_url', route('reservations.review', $reservation->public_token))
+                ->missing('reservation.passenger_name'));
+
+        $this->post(route('reservations.review', $reservation->public_token), [
+            'rating' => 5,
+            'comment' => 'Trajet agréable.',
+        ])->assertRedirect(route('reservations.show', $reservation->public_token));
+
+        $review = TripReview::query()->where('reservation_id', $reservation->id)->firstOrFail();
+        $this->assertSame(5, $review->rating);
+        $this->assertSame('Trajet agréable.', $review->comment);
+        $this->assertSame($reservation->trip->driver_id, $review->driver_id);
+
+        $this->get(route('reservations.show', $reservation->public_token))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('reservation.can_review', false)
+                ->where('reservation.review.rating', 5)
+                ->where('reservation.review.comment', 'Trajet agréable.'));
+
+        $this->post(route('reservations.review', $reservation->public_token), [
+            'rating' => 4,
+        ])->assertSessionHasErrors('review');
+
+        $this->assertDatabaseCount('trip_reviews', 1);
+        $this->assertGuest();
+    }
+
+    public function test_passenger_cannot_review_a_trip_that_is_not_completed()
+    {
+        $reservation = $this->createReservation(
+            status: ReservationStatus::Confirmed,
+            departureAt: now()->subDay(),
+        );
+
+        $this->post(route('reservations.review', $reservation->public_token), [
+            'rating' => 5,
+        ])->assertSessionHasErrors('review');
+
+        $completedReservation = $this->createReservation(
+            status: ReservationStatus::Completed,
+            departureAt: now()->subDay(),
+        );
+
+        $this->post(route('reservations.review', $completedReservation->public_token), [
+            'rating' => 5,
+        ])->assertSessionHasErrors('review');
+
+        $this->assertDatabaseCount('trip_reviews', 0);
+    }
+
+    public function test_review_rating_must_be_between_one_and_five()
+    {
+        $reservation = $this->createReservation(
+            status: ReservationStatus::Completed,
+            tripStatus: TripStatus::Completed,
+            departureAt: now()->subDay(),
+        );
+
+        $this->post(route('reservations.review', $reservation->public_token), [
+            'rating' => 6,
+        ])->assertSessionHasErrors('rating');
+
+        $this->assertDatabaseCount('trip_reviews', 0);
     }
 
     public function test_passenger_can_cancel_pending_reservation_without_changing_trip_capacity()

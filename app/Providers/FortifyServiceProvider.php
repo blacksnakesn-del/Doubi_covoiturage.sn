@@ -4,15 +4,25 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Enums\UserStatus;
+use App\Http\Responses\Fortify\LoginResponse;
+use App\Http\Responses\Fortify\TwoFactorLoginResponse;
+use App\Models\User;
+use Illuminate\Auth\Events\Attempting;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -21,7 +31,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponseContract::class, TwoFactorLoginResponse::class);
     }
 
     /**
@@ -29,6 +40,28 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(Attempting::class, function (Attempting $event): void {
+            if ($event->guard !== config('fortify.guard', 'web')) {
+                return;
+            }
+
+            $email = $event->credentials[Fortify::username()] ?? null;
+
+            if (! is_string($email)) {
+                return;
+            }
+
+            $user = User::query()->where(Fortify::username(), $email)->first();
+
+            if ($user?->status === UserStatus::Suspended) {
+                app(LoginRateLimiter::class)->increment(request());
+
+                throw ValidationException::withMessages([
+                    Fortify::username() => trans('auth.failed'),
+                ]);
+            }
+        });
+
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();

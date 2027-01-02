@@ -14,6 +14,11 @@ type Trip = {
     price: number;
     available_seats: number;
     notes: string | null;
+    driver: {
+        name: string;
+        trip_reviews_avg_rating: number | null;
+        trip_reviews_count: number;
+    };
 };
 
 defineProps<{
@@ -24,7 +29,9 @@ defineProps<{
 <template>
     <Head title="Détail du trajet" />
 
-    <main class="mx-auto grid w-full max-w-4xl gap-6 p-6 md:grid-cols-[1fr_320px]">
+    <main
+        class="mx-auto grid w-full max-w-4xl gap-6 p-6 md:grid-cols-[1fr_320px]"
+    >
         <section class="rounded-xl border p-6">
             <h1 class="text-2xl font-semibold">
                 {{ trip.origin }} → {{ trip.destination }}
@@ -32,15 +39,36 @@ defineProps<{
             <dl class="mt-6 grid gap-4">
                 <div>
                     <dt class="text-sm text-muted-foreground">Départ</dt>
-                    <dd>{{ new Date(trip.departure_at).toLocaleString('fr-FR') }}</dd>
+                    <dd>
+                        {{
+                            new Date(trip.departure_at).toLocaleString('fr-FR')
+                        }}
+                    </dd>
                 </div>
                 <div>
-                    <dt class="text-sm text-muted-foreground">Prix par place</dt>
+                    <dt class="text-sm text-muted-foreground">
+                        Prix par place
+                    </dt>
                     <dd>{{ trip.price }} FCFA</dd>
                 </div>
                 <div>
-                    <dt class="text-sm text-muted-foreground">Places disponibles</dt>
+                    <dt class="text-sm text-muted-foreground">
+                        Places disponibles
+                    </dt>
                     <dd>{{ trip.available_seats }}</dd>
+                </div>
+                <div>
+                    <dt class="text-sm text-muted-foreground">Conducteur</dt>
+                    <dd>{{ trip.driver.name }}</dd>
+                    <dd v-if="trip.driver.trip_reviews_count > 0">
+                        Note moyenne :
+                        {{
+                            Number(trip.driver.trip_reviews_avg_rating).toFixed(
+                                1,
+                            )
+                        }}/5 ({{ trip.driver.trip_reviews_count }} avis)
+                    </dd>
+                    <dd v-else>Aucun avis pour le moment.</dd>
                 </div>
                 <div v-if="trip.notes">
                     <dt class="text-sm text-muted-foreground">Informations</dt>
@@ -64,12 +92,21 @@ defineProps<{
                 </div>
                 <div class="grid gap-2">
                     <Label for="passenger_phone">Téléphone</Label>
-                    <Input id="passenger_phone" type="tel" name="passenger_phone" required />
+                    <Input
+                        id="passenger_phone"
+                        type="tel"
+                        name="passenger_phone"
+                        required
+                    />
                     <InputError :message="errors.passenger_phone" />
                 </div>
                 <div class="grid gap-2">
                     <Label for="passenger_email">Email facultatif</Label>
-                    <Input id="passenger_email" type="email" name="passenger_email" />
+                    <Input
+                        id="passenger_email"
+                        type="email"
+                        name="passenger_email"
+                    />
                     <InputError :message="errors.passenger_email" />
                 </div>
                 <div class="grid gap-2">

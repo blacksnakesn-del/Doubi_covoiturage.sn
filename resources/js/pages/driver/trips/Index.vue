@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Form, Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 
 type Trip = {
@@ -32,6 +34,38 @@ const statusLabels: Record<string, string> = {
     cancelled: 'Annulé',
     completed: 'Terminé',
 };
+
+const completionForm = useForm<{ trip?: string }>({});
+const completingTripId = ref<number | null>(null);
+
+function canCompleteTrip(trip: Trip): boolean {
+    return (
+        ['published', 'full'].includes(trip.status) &&
+        new Date(trip.departure_at).getTime() <= Date.now()
+    );
+}
+
+function confirmTripCompletion(): boolean {
+    return window.confirm(
+        'Confirmer que le trajet est terminé et que les passagers peuvent laisser un avis ?',
+    );
+}
+
+function completeTrip(tripId: number): void {
+    if (!confirmTripCompletion()) {
+        return;
+    }
+
+    completingTripId.value = tripId;
+    completionForm.post(`/driver/trips/${tripId}/complete`, {
+        preserveScroll: true,
+        onFinish: () => {
+            if (!completionForm.hasErrors) {
+                completingTripId.value = null;
+            }
+        },
+    });
+}
 </script>
 
 <template>
@@ -107,6 +141,22 @@ const statusLabels: Record<string, string> = {
                                 Annuler
                             </Button>
                         </Form>
+                        <form
+                            v-if="canCompleteTrip(trip)"
+                            class="grid gap-2"
+                            @submit.prevent="completeTrip(trip.id)"
+                        >
+                            <InputError
+                                v-if="completingTripId === trip.id"
+                                :message="completionForm.errors.trip"
+                            />
+                            <Button
+                                type="submit"
+                                :disabled="completionForm.processing"
+                            >
+                                Terminer le trajet
+                            </Button>
+                        </form>
                     </div>
                 </div>
             </article>

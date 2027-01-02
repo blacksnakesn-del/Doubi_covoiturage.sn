@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Form, Head, Link, router, useForm } from '@inertiajs/vue3';
 import { onMounted, onUnmounted } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,9 @@ const props = defineProps<{
         status: ReservationStatus;
         can_cancel: boolean;
         cancel_url: string | null;
+        can_review: boolean;
+        review_url: string | null;
+        review: { rating: number; comment: string | null } | null;
         seats: number;
         total_amount: number;
         trip: {
@@ -140,6 +143,72 @@ onUnmounted(() => {
                 Annuler ma réservation
             </Button>
         </div>
+
+        <section
+            v-if="reservation.can_review && reservation.review_url"
+            class="grid gap-3 rounded-xl border p-5"
+        >
+            <h2 class="font-medium">Évaluer le conducteur</h2>
+            <p class="text-sm text-muted-foreground">
+                Votre note participera à sa moyenne publique. Votre commentaire
+                restera privé sur ce lien.
+            </p>
+            <Form
+                :action="reservation.review_url"
+                method="post"
+                v-slot="{ errors, processing }"
+                class="grid gap-4"
+            >
+                <div class="grid gap-2">
+                    <label for="rating" class="text-sm font-medium">
+                        Votre note (de 1 à 5)
+                    </label>
+                    <select
+                        id="rating"
+                        name="rating"
+                        required
+                        class="h-10 rounded-md border bg-background px-3"
+                    >
+                        <option value="">Choisir une note</option>
+                        <option
+                            v-for="rating in 5"
+                            :key="rating"
+                            :value="rating"
+                        >
+                            {{ rating }} / 5
+                        </option>
+                    </select>
+                    <InputError :message="errors.rating" />
+                </div>
+                <div class="grid gap-2">
+                    <label for="comment" class="text-sm font-medium">
+                        Commentaire facultatif
+                    </label>
+                    <textarea
+                        id="comment"
+                        name="comment"
+                        maxlength="1000"
+                        rows="3"
+                        class="rounded-md border bg-background p-3"
+                    />
+                    <InputError :message="errors.comment" />
+                </div>
+                <InputError :message="errors.review" />
+                <Button type="submit" :disabled="processing">
+                    Envoyer mon avis
+                </Button>
+            </Form>
+        </section>
+        <section
+            v-else-if="reservation.review"
+            class="grid gap-2 rounded-xl border p-5"
+        >
+            <h2 class="font-medium">Votre avis a été enregistré</h2>
+            <p>{{ reservation.review.rating }} / 5</p>
+            <p v-if="reservation.review.comment" class="text-sm">
+                {{ reservation.review.comment }}
+            </p>
+        </section>
 
         <p class="text-center text-sm text-muted-foreground">
             Ce lien est personnel. Conservez-le pour retrouver le statut de

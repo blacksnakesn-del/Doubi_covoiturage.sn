@@ -142,6 +142,69 @@ class DriverTripTest extends TestCase
         ]);
     }
 
+    public function test_driver_can_finish_a_departed_trip_and_complete_confirmed_reservations()
+    {
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $vehicle = $this->createVehicle($driver);
+        $trip = $this->createTrip($driver, $vehicle);
+        $trip->update(['departure_at' => now()->subHour()]);
+        $reservation = Reservation::create([
+            'trip_id' => $trip->id,
+            'passenger_name' => 'Awa Diop',
+            'passenger_phone' => '+221 77 123 45 67',
+            'seats' => 1,
+            'total_amount' => 2500,
+            'status' => ReservationStatus::Confirmed,
+        ]);
+
+        $this->actingAs($driver)
+            ->post(route('driver.trips.complete', $trip))
+            ->assertRedirect(route('driver.trips.index'));
+
+        $this->assertDatabaseHas('trips', [
+            'id' => $trip->id,
+            'status' => TripStatus::Completed,
+        ]);
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => ReservationStatus::Completed,
+        ]);
+    }
+
+    public function test_driver_cannot_finish_a_future_trip_or_one_with_pending_requests()
+    {
+        $driver = User::factory()->create(['role' => UserRole::Driver]);
+        $vehicle = $this->createVehicle($driver);
+        $futureTrip = $this->createTrip($driver, $vehicle);
+
+        $this->actingAs($driver)
+            ->post(route('driver.trips.complete', $futureTrip))
+            ->assertSessionHasErrors('trip');
+
+        $pastTrip = $this->createTrip($driver, $vehicle);
+        $pastTrip->update(['departure_at' => now()->subHour()]);
+        $pendingReservation = Reservation::create([
+            'trip_id' => $pastTrip->id,
+            'passenger_name' => 'Awa Diop',
+            'passenger_phone' => '+221 77 123 45 67',
+            'seats' => 1,
+            'total_amount' => 2500,
+            'status' => ReservationStatus::Pending,
+        ]);
+
+        $this->post(route('driver.trips.complete', $pastTrip))
+            ->assertSessionHasErrors('trip');
+
+        $this->assertDatabaseHas('trips', [
+            'id' => $pastTrip->id,
+            'status' => TripStatus::Published,
+        ]);
+        $this->assertDatabaseHas('reservations', [
+            'id' => $pendingReservation->id,
+            'status' => ReservationStatus::Pending,
+        ]);
+    }
+
     public function test_driver_trip_cancellation_cancels_active_reservations_and_notifies_passengers()
     {
         $driver = User::factory()->create(['role' => UserRole::Driver]);
@@ -188,6 +251,9 @@ class DriverTripTest extends TestCase
             ->assertNotFound();
 
         $this->post(route('driver.trips.cancel', $trip))
+            ->assertNotFound();
+
+        $this->post(route('driver.trips.complete', $trip))
             ->assertNotFound();
     }
 

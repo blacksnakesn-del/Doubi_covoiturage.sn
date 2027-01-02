@@ -33,6 +33,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property UserStatus $status
  * @property int|null $company_id
  * @property CompanyMembershipStatus|null $company_membership_status
+ * @property int $session_version
+ * @property float|null $trip_reviews_avg_rating
+ * @property int $trip_reviews_count
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -59,6 +62,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'role' => UserRole::class,
             'status' => UserStatus::class,
             'company_membership_status' => CompanyMembershipStatus::class,
+            'session_version' => 'integer',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
@@ -78,6 +82,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class);
+    }
+
+    /**
+     * @return HasMany<TripReview, $this>
+     */
+    public function tripReviews(): HasMany
+    {
+        return $this->hasMany(TripReview::class, 'driver_id');
     }
 
     /**

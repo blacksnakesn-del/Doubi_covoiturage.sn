@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -106,6 +107,46 @@ class DriverTripController extends Controller
         return redirect()
             ->route('driver.trips.index')
             ->with('success', 'Votre trajet a été annulé.');
+    }
+
+    public function complete(Request $request, Trip $trip): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $trip): void {
+            $lockedTrip = Trip::query()
+                ->whereKey($trip->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->ensureOwnsTrip($request, $lockedTrip);
+            abort_unless(
+                in_array($lockedTrip->status, [TripStatus::Published, TripStatus::Full], true),
+                409,
+            );
+
+            if ($lockedTrip->departure_at->isFuture()) {
+                throw ValidationException::withMessages([
+                    'trip' => 'Un trajet ne peut être terminé qu’après son départ.',
+                ]);
+            }
+
+            if ($lockedTrip->reservations()->where('status', ReservationStatus::Pending)->exists()) {
+                throw ValidationException::withMessages([
+                    'trip' => 'Traitez les demandes de réservation en attente avant de terminer le trajet.',
+                ]);
+            }
+
+            $lockedTrip->reservations()
+                ->where('status', ReservationStatus::Confirmed)
+                ->update(['status' => ReservationStatus::Completed]);
+            $lockedTrip->update(['status' => TripStatus::Completed]);
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Le trajet est terminé. Les passagers peuvent maintenant laisser un avis.',
+        ]);
+
+        return redirect()->route('driver.trips.index');
     }
 
     /**

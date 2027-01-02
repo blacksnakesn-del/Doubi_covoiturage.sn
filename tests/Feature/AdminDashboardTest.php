@@ -71,7 +71,7 @@ class AdminDashboardTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_inactive_admin_cannot_access_admin_dashboard(): void
+    public function test_suspended_admin_session_is_revoked_before_dashboard_access(): void
     {
         $admin = User::factory()->create([
             'role' => UserRole::Admin,
@@ -80,7 +80,8 @@ class AdminDashboardTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('dashboard.admin'))
-            ->assertForbidden();
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
     }
 
     private function createTrip(

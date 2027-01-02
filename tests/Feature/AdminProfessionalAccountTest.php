@@ -43,6 +43,53 @@ class AdminProfessionalAccountTest extends TestCase
                 ->where('accounts.data.1.can_approve', true));
     }
 
+    public function test_admin_can_search_and_filter_professional_accounts(): void
+    {
+        $admin = $this->createAdmin();
+        $driver = User::factory()->create([
+            'name' => 'Aminata Dia',
+            'role' => UserRole::Driver,
+            'status' => UserStatus::Active,
+        ]);
+        $company = User::factory()->create([
+            'role' => UserRole::Company,
+            'status' => UserStatus::Suspended,
+        ]);
+        CompanyProfile::create([
+            'user_id' => $company->id,
+            'company_name' => 'DOUBI Fleet',
+            'registration_number' => 'SN-REG-'.$company->id,
+            'phone' => '+221 33 000 00 00',
+            'address' => 'Dakar',
+            'license_path' => 'company-licenses/'.$company->id.'.pdf',
+            'driver_count' => 10,
+            'vehicle_count' => 8,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.accounts.index', [
+                'search' => 'Aminata',
+                'role' => 'driver',
+                'status' => 'active',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('accounts.data', 1)
+                ->where('accounts.data.0.id', $driver->id)
+                ->where('accounts.data.0.status', UserStatus::Active->value));
+
+        $this->get(route('admin.accounts.index', [
+            'search' => 'DOUBI Fleet',
+            'role' => 'company',
+            'status' => 'suspended',
+        ]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('accounts.data', 1)
+                ->where('accounts.data.0.id', $company->id)
+                ->where('accounts.data.0.can_reactivate', true));
+    }
+
     public function test_admin_can_download_private_driver_license()
     {
         $admin = $this->createAdmin();
@@ -132,6 +179,82 @@ class AdminProfessionalAccountTest extends TestCase
             'id' => $driver->id,
             'status' => UserStatus::Rejected,
         ]);
+    }
+
+    public function test_admin_can_suspend_and_reactivate_a_professional_account(): void
+    {
+        $admin = $this->createAdmin();
+        $driver = User::factory()->create([
+            'role' => UserRole::Driver,
+            'status' => UserStatus::Active,
+        ]);
+        $rememberToken = $driver->remember_token;
+
+        $this->actingAs($admin)
+            ->post(route('admin.accounts.suspend', $driver))
+            ->assertRedirect();
+
+        $driver->refresh();
+        $this->assertSame(UserStatus::Suspended, $driver->status);
+        $this->assertSame(1, $driver->session_version);
+        $this->assertNotSame($rememberToken, $driver->remember_token);
+
+        $this->post(route('admin.accounts.reactivate', $driver))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $driver->id,
+            'status' => UserStatus::Active,
+            'session_version' => 1,
+        ]);
+    }
+
+    public function test_admin_cannot_suspend_non_active_or_non_professional_accounts(): void
+    {
+        $admin = $this->createAdmin();
+        $pendingDriver = $this->createPendingDriver();
+
+        $this->actingAs($admin)
+            ->post(route('admin.accounts.suspend', $pendingDriver))
+            ->assertStatus(409);
+
+        $this->post(route('admin.accounts.suspend', $admin))
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $pendingDriver->id,
+            'status' => UserStatus::Pending,
+            'session_version' => 0,
+        ]);
+    }
+
+    public function test_suspension_invalidates_existing_sessions_even_after_reactivation(): void
+    {
+        $admin = $this->createAdmin();
+        $driver = User::factory()->create([
+            'role' => UserRole::Driver,
+            'status' => UserStatus::Active,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.accounts.suspend', $driver))
+            ->assertRedirect();
+
+        $this->actingAs($driver->fresh())
+            ->withSession(['auth.user_session_version' => 0])
+            ->get(route('home'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->actingAs($admin)
+            ->post(route('admin.accounts.reactivate', $driver))
+            ->assertRedirect();
+
+        $this->actingAs($driver->fresh())
+            ->withSession(['auth.user_session_version' => 0])
+            ->get(route('dashboard.driver'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
     }
 
     public function test_non_admin_cannot_review_or_download_professional_accounts()

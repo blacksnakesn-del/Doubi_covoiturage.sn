@@ -8,6 +8,7 @@ use App\Models\Reservation;
 use App\Models\Trip;
 use App\Notifications\PassengerCancelledReservationNotification;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -19,7 +20,10 @@ class PublicReservationController extends Controller
     {
         $reservation = Reservation::query()
             ->where('public_token', $token)
-            ->with('trip:id,origin,destination,departure_at')
+            ->with([
+                'trip:id,driver_id,origin,destination,departure_at,status',
+                'review:id,reservation_id,rating,comment',
+            ])
             ->firstOrFail();
 
         $canCancel = in_array(
@@ -33,6 +37,18 @@ class PublicReservationController extends Controller
                 'status' => $reservation->status->value,
                 'can_cancel' => $canCancel,
                 'cancel_url' => $canCancel ? route('reservations.cancel', $token) : null,
+                'can_review' => $reservation->status === ReservationStatus::Completed
+                    && $reservation->trip->status === TripStatus::Completed
+                    && $reservation->review === null,
+                'review_url' => $reservation->status === ReservationStatus::Completed
+                    && $reservation->trip->status === TripStatus::Completed
+                    && $reservation->review === null
+                    ? route('reservations.review', $token)
+                    : null,
+                'review' => $reservation->review ? [
+                    'rating' => $reservation->review->rating,
+                    'comment' => $reservation->review->comment,
+                ] : null,
                 'seats' => $reservation->seats,
                 'total_amount' => $reservation->total_amount,
                 'trip' => [
@@ -42,6 +58,55 @@ class PublicReservationController extends Controller
                 ],
             ],
         ]);
+    }
+
+    public function storeReview(Request $request, string $token): RedirectResponse
+    {
+        $validated = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $reservation = Reservation::query()
+            ->where('public_token', $token)
+            ->firstOrFail();
+
+        DB::transaction(function () use ($reservation, $token, $validated): void {
+            $trip = Trip::query()
+                ->whereKey($reservation->trip_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $lockedReservation = Reservation::query()
+                ->whereKey($reservation->id)
+                ->where('public_token', $token)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedReservation->status !== ReservationStatus::Completed
+                || $trip->status !== TripStatus::Completed) {
+                throw ValidationException::withMessages([
+                    'review' => 'Vous pourrez donner votre avis une fois le trajet terminé.',
+                ]);
+            }
+
+            if ($lockedReservation->review()->exists()) {
+                throw ValidationException::withMessages([
+                    'review' => 'Un avis a déjà été enregistré pour cette réservation.',
+                ]);
+            }
+
+            $lockedReservation->review()->create([
+                'driver_id' => $trip->driver_id,
+                'rating' => $validated['rating'],
+                'comment' => $validated['comment'] ?? null,
+            ]);
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Merci, votre avis a été enregistré.',
+        ]);
+
+        return redirect()->route('reservations.show', $token);
     }
 
     public function cancel(string $token): RedirectResponse

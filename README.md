@@ -56,6 +56,9 @@ Cette commande active le compte existant et lui attribue le rôle administrateur
 Elle refuse les comptes dont l'adresse email n'est pas vérifiée.
 Le tableau de bord administrateur affiche les comptes actifs, les validations en
 attente, les trajets à venir et les indicateurs de réservation.
+L'administration des comptes permet de rechercher et filtrer les conducteurs
+et entreprises, puis de suspendre ou réactiver un compte. Une suspension bloque
+la connexion, invalide les sessions en cours et révoque les connexions mémorisées.
 Il donne aussi accès à la modération des trajets : recherche et filtres par statut,
 avec annulation des trajets publiés ou complets à venir et de leurs réservations
 en attente ou confirmées. La liste admin des réservations permet de rechercher
@@ -74,6 +77,15 @@ ses véhicules, les affecter à ses conducteurs et consulter les trajets de son
 Le passager peut annuler une demande en attente ou acceptée depuis son lien privé,
 jusqu'au départ du trajet. L'annulation d'une réservation acceptée restitue les
 places disponibles ; aucun frais ni paiement n'est actuellement appliqué.
+
+## Fin de trajet et avis
+
+Après l'heure prévue de départ, le conducteur peut déclarer son trajet terminé
+une fois les demandes en attente traitées. Les réservations acceptées passent
+alors au statut terminé. Chaque passager peut ensuite laisser une note de 1 à 5
+et un commentaire facultatif depuis son lien privé, sans compte. Une réservation
+ne peut recevoir qu'un avis ; la note moyenne et son nombre d'avis sont publics,
+mais les commentaires restent privés sur le lien de réservation.
 
 ## Notifications de réservation
 

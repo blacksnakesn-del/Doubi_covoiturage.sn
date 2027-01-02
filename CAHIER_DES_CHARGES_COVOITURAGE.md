@@ -139,13 +139,21 @@ Cette inventaire est une hypothèse fonctionnelle issue de l'analyse de l'interf
 - Permettre un suivi de position uniquement avec le consentement des utilisateurs concernés.
 - Envoyer une notification en cas d'arrivée imminente si cette fonctionnalité est retenue.
 
-### 5.7 Administration
+### 5.7 Fin du trajet et évaluation
+
+- Permettre au conducteur de déclarer un trajet terminé après l'heure prévue de départ, une fois les demandes de réservation en attente traitées.
+- Passer les réservations confirmées au statut terminé avec le trajet.
+- Permettre au passager de noter le conducteur de 1 à 5 et d'ajouter un commentaire facultatif depuis son lien privé, sans créer de compte.
+- Autoriser un seul avis par réservation terminée.
+- Afficher publiquement la note moyenne et le nombre d'avis du conducteur ; garder les commentaires accessibles uniquement depuis le lien privé de réservation.
+
+### 5.8 Administration
 
 - Afficher les statistiques globales.
 - Rechercher et filtrer les utilisateurs.
 - Rechercher et filtrer les trajets.
 - Rechercher et filtrer les réservations.
-- Suspendre, réactiver ou supprimer un compte selon les droits.
+- Suspendre ou réactiver les comptes conducteur et entreprise, et supprimer un compte selon les droits.
 - Suspendre ou clôturer un trajet non conforme.
 - Consulter les signalements.
 - Journaliser les actions administratives sensibles.
@@ -157,9 +165,11 @@ Cette inventaire est une hypothèse fonctionnelle issue de l'analyse de l'interf
 - Un trajet ne peut pas être publié avec une date passée.
 - Une annulation doit mettre à jour les places disponibles.
 - Une réservation confirmée ne peut pas être modifiée directement ; elle doit être annulée puis recréée.
+- Un avis n'est possible qu'après la fin du trajet et une réservation terminée.
+- La note moyenne publique ne révèle pas les commentaires privés ni les coordonnées du passager.
 - Les données sensibles ne sont visibles que par les utilisateurs autorisés.
 - Tout compte, trajet ou comportement signalé peut être soumis à une modération.
-- Un utilisateur suspendu ne peut pas publier, réserver ou se connecter selon la politique retenue.
+- Un utilisateur suspendu ne peut pas se connecter ni utiliser ses sessions existantes ; celles-ci sont révoquées jusqu'à sa réactivation.
 
 ## 7. Gestion des statuts
 

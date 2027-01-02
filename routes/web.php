@@ -26,6 +26,10 @@ Route::get('reservations/{token}', [PublicReservationController::class, 'show'])
     ->middleware('throttle:30,1')
     ->whereUuid('token')
     ->name('reservations.show');
+Route::post('reservations/{token}/review', [PublicReservationController::class, 'storeReview'])
+    ->middleware('throttle:5,1')
+    ->whereUuid('token')
+    ->name('reservations.review');
 Route::post('reservations/{token}/cancel', [PublicReservationController::class, 'cancel'])
     ->middleware('throttle:10,1')
     ->whereUuid('token')
@@ -75,6 +79,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{trip}/edit', 'edit')->name('edit');
             Route::put('/{trip}', 'update')->name('update');
             Route::post('/{trip}/cancel', 'cancel')->name('cancel');
+            Route::post('/{trip}/complete', 'complete')->name('complete');
         });
 
     Route::middleware(['role:driver', 'active'])
@@ -96,6 +101,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{user}/license', 'downloadLicense')->name('license');
             Route::post('/{user}/approve', 'approve')->name('approve');
             Route::post('/{user}/reject', 'reject')->name('reject');
+            Route::post('/{user}/suspend', 'suspend')->name('suspend');
+            Route::post('/{user}/reactivate', 'reactivate')->name('reactivate');
         });
 
     Route::middleware(['role:admin', 'active'])

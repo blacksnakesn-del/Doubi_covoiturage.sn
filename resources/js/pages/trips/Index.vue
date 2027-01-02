@@ -12,6 +12,11 @@ type Trip = {
     departure_at: string;
     price: number;
     available_seats: number;
+    driver: {
+        name: string;
+        trip_reviews_avg_rating: number | null;
+        trip_reviews_count: number;
+    };
 };
 
 defineProps<{
@@ -47,22 +52,42 @@ defineProps<{
         >
             <div class="grid gap-2">
                 <Label for="origin">Départ</Label>
-                <Input id="origin" name="origin" :default-value="filters.origin" />
+                <Input
+                    id="origin"
+                    name="origin"
+                    :default-value="filters.origin"
+                />
                 <InputError :message="errors.origin" />
             </div>
             <div class="grid gap-2">
                 <Label for="destination">Destination</Label>
-                <Input id="destination" name="destination" :default-value="filters.destination" />
+                <Input
+                    id="destination"
+                    name="destination"
+                    :default-value="filters.destination"
+                />
                 <InputError :message="errors.destination" />
             </div>
             <div class="grid gap-2">
                 <Label for="date">Date</Label>
-                <Input id="date" type="date" name="date" :default-value="filters.date" />
+                <Input
+                    id="date"
+                    type="date"
+                    name="date"
+                    :default-value="filters.date"
+                />
                 <InputError :message="errors.date" />
             </div>
             <div class="grid gap-2">
                 <Label for="seats">Places</Label>
-                <Input id="seats" type="number" name="seats" min="1" max="9" :default-value="filters.seats" />
+                <Input
+                    id="seats"
+                    type="number"
+                    name="seats"
+                    min="1"
+                    max="9"
+                    :default-value="filters.seats"
+                />
                 <InputError :message="errors.seats" />
             </div>
             <Button type="submit" class="md:col-span-4" :disabled="processing">
@@ -76,14 +101,31 @@ defineProps<{
                 :key="trip.id"
                 class="rounded-xl border p-5"
             >
-                <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div
+                    class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
+                >
                     <div>
                         <h2 class="font-medium">
                             {{ trip.origin }} → {{ trip.destination }}
                         </h2>
                         <p class="text-sm text-muted-foreground">
-                            {{ new Date(trip.departure_at).toLocaleString('fr-FR') }}
+                            {{
+                                new Date(trip.departure_at).toLocaleString(
+                                    'fr-FR',
+                                )
+                            }}
                             · {{ trip.available_seats }} place(s) disponible(s)
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ trip.driver.name }} ·
+                            <template v-if="trip.driver.trip_reviews_count > 0">
+                                {{
+                                    Number(
+                                        trip.driver.trip_reviews_avg_rating,
+                                    ).toFixed(1)
+                                }}/5 ({{ trip.driver.trip_reviews_count }} avis)
+                            </template>
+                            <template v-else>Aucun avis</template>
                         </p>
                     </div>
                     <div class="flex items-center gap-4">
@@ -98,7 +140,10 @@ defineProps<{
                 </div>
             </article>
 
-            <p v-if="trips.data.length === 0" class="rounded-xl border p-6 text-center text-muted-foreground">
+            <p
+                v-if="trips.data.length === 0"
+                class="rounded-xl border p-6 text-center text-muted-foreground"
+            >
                 Aucun trajet ne correspond à votre recherche.
             </p>
         </section>
